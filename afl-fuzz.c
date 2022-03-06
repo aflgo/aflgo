@@ -177,6 +177,7 @@ EXP_ST u32 queued_paths,              /* Total number of queued testcases */
 
 EXP_ST u64 total_crashes,             /* Total number of crashes          */
            unique_crashes,            /* Crashes with unique signatures   */
+           unique_non_crashes,
            total_tmouts,              /* Total number of timeouts         */
            unique_tmouts,             /* Timeouts with unique signatures  */
            unique_hangs,              /* Hangs with unique signatures     */
@@ -3352,10 +3353,30 @@ keep_as_crash:
 
     case FAULT_ERROR: FATAL("Unable to execute target application");
 
-    default: return keeping;
+    default: //return keeping;
+      if (!(hnb = has_new_bits(virgin_bits)))
+         return keeping;
+        
+#ifndef SIMPLE_FILES
 
-  }
+      fn = alloc_printf("%s/non_crashes/id:%06llu,%llu,%s", out_dir,
+                        unique_non_crashes, get_cur_time() - start_time,
+                        describe_op(0));
 
+#else
+
+      fn = alloc_printf("%s/non_crashes/id_%06llu", out_dir,
+                        unique_non_crashes);
+
+#endif /* ^!SIMPLE_FILES */
+      
+      fd = open(fn, O_WRONLY | O_CREAT | O_EXCL, 0600);
+      if (fd < 0) PFATAL("Unable to create '%s'", fn);
+      ck_write(fd, mem, len, fn);
+      unique_non_crashes++;
+      close(fd);
+      return keeping; 
+  }        
   /* If we're here, we apparently want to save the crash or hang
      test case, too. */
 
@@ -3818,6 +3839,10 @@ static void maybe_delete_out_dir(void) {
   if (delete_files(fn, CASE_PREFIX)) goto dir_cleanup_failed;
   ck_free(fn);
 
+  fn = alloc_printf("%s/non_crashes", out_dir);
+  if (delete_files(fn, CASE_PREFIX)) goto dir_cleanup_failed;
+  ck_free(fn);
+   
   /* All right, let's do <out_dir>/crashes/id:* and <out_dir>/hangs/id:*. */
 
   if (!in_place_resume) {
@@ -7305,6 +7330,10 @@ EXP_ST void setup_dirs_fds(void) {
   if (mkdir(tmp, 0700)) PFATAL("Unable to create '%s'", tmp);
   ck_free(tmp);
 
+  tmp = alloc_printf("%s/non_crashes", out_dir);
+  if (mkdir(tmp, 0700)) PFATAL("Unable to create '%s'", tmp);
+  ck_free(tmp);
+   
   /* All recorded hangs. */
 
   tmp = alloc_printf("%s/hangs", out_dir);
