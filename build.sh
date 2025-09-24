@@ -103,7 +103,7 @@ case `python3 -c 'import sys; print(sys.version_info[:][1])'` in
     *)
         python3 -m pip install networkx;;
 esac
-python3 -m pip install pydot pydotplus
+python3 -m pip install pydot==2.0.0 pydotplus
 
 ##############################
 ### Build AFLGo components ###
